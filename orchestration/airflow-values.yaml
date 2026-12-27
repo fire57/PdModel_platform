@@ -1,0 +1,16 @@
+executor: LocalExecutor
+airflowVersion: "3.1.3"
+postgresql: {enabled: false}
+redis: {enabled: false}
+data: {metadataSecretName: airflow-metadata}
+jwtSecretName: airflow-jwt
+fernetKeySecretName: airflow-fernet
+scheduler:
+  serviceAccount: {create: true, name: airflow-worker}
+dags:
+  persistence: {enabled: false}
+logs:
+  persistence: {enabled: true, size: 2Gi}
+config:
+  core: {load_examples: 'False'}
+  scheduler: {catchup_by_default: 'False'}

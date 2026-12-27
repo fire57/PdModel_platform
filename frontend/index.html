@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PdModel · Кредитный скоринг</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><span class="brand">PdModel</span><span>Кредитный скоринг</span><span id="connection" role="status">Подключение…</span></header>
+<main><section><h1>Оценка риска дефолта</h1><p>Введите данные за шесть месяцев, чтобы рассчитать вероятность дефолта клиента в следующем месяце.</p>
+<form id="application"><div id="fields"></div><details><summary>Параметры эксперимента</summary><label>Ключ участника A/B<input id="experiment" maxlength="256" autocomplete="off"></label></details>
+<div class="controls"><button type="submit" id="submit" disabled>Рассчитать вероятность</button><button type="button" id="reset">Заполнить примером</button></div></form></section>
+<aside aria-live="polite"><h2>Результат оценки</h2><div id="score">-</div><p id="decision">Заполните форму и запустите расчёт.</p><div class="scale"><i id="bar"></i><b id="marker" hidden></b></div><dl><dt>Порог модели</dt><dd id="threshold">-</dd><dt>Версия модели</dt><dd id="version">-</dd></dl><p id="error" role="alert"></p></aside></main></body></html>

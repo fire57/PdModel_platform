@@ -1,0 +1,8 @@
+image: ""
+secret: scoring-monitor
+trackingSecret: scoring-tracking
+artifactRoot: ""
+hostPath: ""
+modelRelease: ""
+schedule: "20 1 * * *"
+activeChannel: staging

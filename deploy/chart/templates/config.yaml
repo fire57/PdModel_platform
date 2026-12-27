@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: scoring-config
+data:
+  MODEL_RELEASE: {{ required "modelRelease is required" .Values.modelRelease | quote }}
+  PD_BUNDLE_DIR: /models/bundle
+  PRIMARY_VARIANT: {{ .Values.primaryVariant | quote }}
+  AB_PERCENT_B: {{ .Values.variantBPercent | quote }}
+  SCORING_DEVICE: {{ .Values.device | quote }}
+  RELEASE_STORE: {{ required "releaseStore is required" .Values.releaseStore | quote }}
+  DVC_REMOTE: {{ required "dvcRemote is required" .Values.dvcRemote | quote }}
+  S3_ENDPOINT_URL: {{ .Values.s3Endpoint | quote }}

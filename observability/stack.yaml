@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: scoring-loki}
+spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 2Gi}}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loki}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: scoring-loki}}
+  template:
+    metadata: {labels: {app: scoring-loki}}
+    spec:
+      securityContext: {fsGroup: 10001}
+      containers:
+        - name: loki
+          image: grafana/loki:3.4.2
+          args: ["-config.file=/config/loki.yaml"]
+          ports: [{containerPort: 3100}]
+          readinessProbe: {httpGet: {path: /ready, port: 3100}}
+          volumeMounts:
+            - {name: config, mountPath: /config}
+            - {name: rules, mountPath: /rules/fake}
+            - {name: data, mountPath: /var/loki}
+      volumes:
+        - {name: config, configMap: {name: scoring-loki}}
+        - {name: rules, configMap: {name: scoring-log-rules}}
+        - {name: data, persistentVolumeClaim: {claimName: scoring-loki}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: loki}
+spec: {selector: {app: scoring-loki}, ports: [{port: 3100}]}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: scoring-alloy}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: scoring-alloy}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: scoring-alloy}}
+  template:
+    metadata: {labels: {app: scoring-alloy}}
+    spec:
+      serviceAccountName: scoring-alloy
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.8.2
+          args: ["run","--storage.path=/tmp/alloy","/config/alloy.alloy"]
+          env: [{name: SCORING_NAMESPACE, valueFrom: {configMapKeyRef: {name: scoring-target, key: namespace}}}]
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes: [{name: config, configMap: {name: scoring-alloy}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: scoring-receiver}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: scoring-receiver}}
+  template:
+    metadata: {labels: {app: scoring-receiver}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: receiver
+          image: python:3.12-alpine
+          command: ["python","/config/receiver.py"]
+          securityContext: {runAsUser: 10001, runAsNonRoot: true, allowPrivilegeEscalation: false}
+          ports: [{containerPort: 8080}]
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes: [{name: config, configMap: {name: scoring-receiver}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: scoring-receiver}
+spec: {selector: {app: scoring-receiver}, ports: [{port: 8080}]}

@@ -1,0 +1,55 @@
+{{- if .Values.network.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny-default}
+spec: {podSelector: {}, policyTypes: [Ingress, Egress]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: dns}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: web}
+spec:
+  podSelector: {matchLabels: {app: scoring-web}}
+  policyTypes: [Ingress,Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.network.ingressNamespace }}}}
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: scoring-api}}}]
+      ports: [{port: 8000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api}
+spec:
+  podSelector: {matchLabels: {app: scoring-api}}
+  policyTypes: [Ingress,Egress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: scoring-web}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.network.monitoringNamespace }}}}
+      ports: [{port: 8000}]
+  egress:
+    - to:
+        - podSelector: {matchLabels: {app: scoring-db}}
+        {{- if .Values.network.runtimeDatabaseCIDR }}
+        - ipBlock: {cidr: {{ .Values.network.runtimeDatabaseCIDR | quote }}}
+        {{- end }}
+      ports: [{port: 5432}]
+    {{- range .Values.network.storageCIDRs }}
+    - to: [{ipBlock: {cidr: {{ . | quote }}}}]
+      ports: [{port: 443}]
+    {{- end }}
+{{- end }}

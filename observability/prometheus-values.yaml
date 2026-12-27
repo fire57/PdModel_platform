@@ -1,0 +1,32 @@
+fullnameOverride: scoring-observability
+grafana:
+  enabled: true
+  persistence: {enabled: true, size: 1Gi}
+  additionalDataSources:
+    - {name: Loki, type: loki, uid: scoring-loki, access: proxy, url: http://loki:3100}
+prometheus:
+  prometheusSpec:
+    retention: 3d
+    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+    storageSpec:
+      volumeClaimTemplate:
+        spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 3Gi}}}
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+alertmanager:
+  config:
+    global: {resolve_timeout: 1m}
+    route:
+      receiver: discard
+      group_by: [alertname, namespace]
+      group_wait: 3s
+      group_interval: 15s
+      repeat_interval: 2h
+      routes:
+        - receiver: scoring
+          matchers: ['team="scoring"']
+    receivers:
+      - name: discard
+      - name: scoring
+        webhook_configs:
+          - {url: http://scoring-receiver:8080/alerts, send_resolved: true}

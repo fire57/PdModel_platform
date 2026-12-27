@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: scoring, labels: {release: observability}}
+spec:
+  groups:
+    - name: scoring-api
+      interval: 15s
+      rules:
+        - alert: ScoringHttpErrors
+          expr: sum by (namespace) (increase(scoring_http_requests_total{route="/predict",status=~"5.."}[1m])) > 2
+          for: 15s
+          labels: {team: scoring, severity: critical}
+          annotations: {summary: "API скоринга возвращает ошибки сервера"}
+        - alert: ScoringUnavailable
+          expr: kube_deployment_status_replicas_available{deployment="api"} < 1
+          for: 30s
+          labels: {team: scoring, severity: critical}
+          annotations: {summary: "У API нет готовых реплик"}
+        - alert: ScoringHighLatency
+          expr: histogram_quantile(0.95, sum by (namespace,le)(rate(scoring_http_duration_seconds_bucket{route="/predict"}[2m]))) > 0.15
+          for: 2m
+          labels: {team: scoring, severity: warning}
+          annotations: {summary: "Задержка p95 выше 150 мс"}

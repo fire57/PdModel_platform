@@ -1,0 +1,67 @@
+name: Deploy and monitor
+on:
+  workflow_call:
+    inputs:
+      target: {required: true, type: string}
+      use_build: {default: false, type: boolean}
+      model: {default: '', type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  release:
+    runs-on: [self-hosted, linux, scoring-deploy]
+    environment: ${{ inputs.target }}
+    concurrency:
+      group: scoring-release-${{ inputs.target }}
+      cancel-in-progress: false
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.DEPLOY_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.DEPLOY_SECRET_KEY }}
+      AWS_DEFAULT_REGION: ru-central1
+      S3_ENDPOINT_URL: https://storage.yandexcloud.net
+      RELEASE_STORE: ${{ vars.RELEASE_STORE }}
+      SCORING_NAMESPACE: ${{ vars.SCORING_NAMESPACE }}
+      SCORING_VALUES: ${{ vars.SCORING_VALUES }}
+      SCORING_URL: ${{ vars.SCORING_URL }}
+      PROMETHEUS_URL: ${{ vars.PROMETHEUS_URL }}
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: inputs.use_build
+        with: {pattern: 'digest-*', path: .local/digests, merge-multiple: true}
+      - name: Prepare client
+        env:
+          ACCESS_CONFIG: ${{ secrets.SCORING_KUBECONFIG }}
+        run: |
+          umask 077
+          KUBECONFIG="$RUNNER_TEMP/scoring-kubeconfig"
+          echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
+          printf '%s' "$ACCESS_CONFIG" > "$KUBECONFIG"
+          python3 -m venv .local/deploy
+          .local/deploy/bin/pip install 'PyYAML==6.0.3' 'httpx>=0.28,<1' 'boto3>=1.35,<2'
+      - name: Save build
+        if: inputs.use_build
+        run: |
+          .local/deploy/bin/python -c "import json,pathlib; p=pathlib.Path('.local/digests'); print(json.dumps({x.name:x.read_text().strip() for x in p.iterdir()}))" > .local/images.json
+          .local/deploy/bin/python -m pd_model.operations.release images "$GITHUB_SHA" .local/images.json
+      - name: Install and verify
+        env:
+          TARGET: ${{ inputs.target }}
+          USE_BUILD: ${{ inputs.use_build }}
+          MODEL_ID: ${{ inputs.model }}
+          INITIAL_MODEL_RELEASE: ${{ vars.INITIAL_MODEL_RELEASE }}
+        run: |
+          set -euo pipefail
+          cli=(.local/deploy/bin/python -m pd_model.operations.release)
+          if [[ "$TARGET" == production ]]; then
+            id="${GITHUB_REF_NAME#release-}"
+          elif [[ "$USE_BUILD" == true && -z "$MODEL_ID" ]]; then
+            id="$("${cli[@]}" pack "$GITHUB_SHA" --from-staging)"
+          else
+            id="$("${cli[@]}" pack "$GITHUB_SHA" -- "${MODEL_ID:?Missing candidate model_id}")"
+          fi
+          "${cli[@]}" deploy "$TARGET" "$GITHUB_SHA" "$id"
+          printf 'Release %s\n' "$id" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove access file
+        if: always()
+        run: rm -f -- "$KUBECONFIG"

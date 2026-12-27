@@ -1,0 +1,13 @@
+{
+  "model": "2e517599e4063e9d2165e916268fdb8c493436e1d4c32a3ac0caf985c33b9bd6",
+  "release": "9b234a52c0241d69fd08a2e10bbae6e783c9f86a94f64df066294b80788cc4c1",
+  "revision_after_deploy": 10,
+  "revision_after_retry": 10,
+  "observed_slo": true,
+  "images": {
+    "api": "docker.io/library/pdplatform-api@sha256:c488cd72fe68898e965586039cd27cb6297ee6f5d1d9511ff5a554c915661a91",
+    "loader": "docker.io/library/pdplatform-loader@sha256:8d8f801b6d824bf63c7074de1ff2453e429d26f6bd213ce63776af1343d5b3a4",
+    "trainer": "docker.io/library/pdplatform-trainer@sha256:0626ba3cc9cfa538131c218bd954eded59cea0ada4f547fd54271340158ddf8a",
+    "web": "docker.io/library/pdplatform-web@sha256:3633ba7472a4d534a2c531c4b958600d6848b2af58dc59dfe787a4cbd26fa256"
+  }
+}

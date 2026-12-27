@@ -1,0 +1,20 @@
+name: Deploy model
+on:
+  repository_dispatch:
+    types: [scoring-candidate]
+  push:
+    tags: ['release-*']
+permissions: {contents: read, actions: read}
+jobs:
+  candidate:
+    if: github.event_name == 'repository_dispatch'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: staging
+      model: ${{ github.event.client_payload.model_id }}
+    secrets: inherit
+  production:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/deploy.yml
+    with: {target: production}
+    secrets: inherit

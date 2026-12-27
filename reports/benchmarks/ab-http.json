@@ -1,0 +1,20 @@
+{
+  "input": "UCI labeled holdout replay",
+  "participants": 200,
+  "requests": 400,
+  "errors": 0,
+  "variants": {
+    "B": {
+      "labeled": 116,
+      "share": 0.58,
+      "p95_ms": 14.247760249418207,
+      "brier": 0.15261265543075905
+    },
+    "A": {
+      "labeled": 84,
+      "share": 0.42,
+      "p95_ms": 12.386146299832035,
+      "brier": 0.13197172261801704
+    }
+  }
+}

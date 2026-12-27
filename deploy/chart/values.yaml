@@ -1,0 +1,37 @@
+images:
+  api: pdplatform-api:dev
+  web: pdplatform-web:dev
+  loader: pdplatform-loader:dev
+pullPolicy: IfNotPresent
+modelRelease: ""
+releaseStore: ""
+dvcRemote: ""
+s3Endpoint: https://storage.yandexcloud.net
+runtimeSecret: scoring-runtime
+storageSecret: scoring-loader
+primaryVariant: A
+variantBPercent: 50
+device: cpu
+replicas: 2
+hostPath: ""
+ingress:
+  enabled: false
+  class: nginx
+  host: ""
+  tlsSecret: scoring-tls
+autoscaling:
+  enabled: true
+  min: 2
+  max: 6
+  cpu: 60
+network:
+  enabled: true
+  runtimeDatabaseCIDR: ""
+  storageCIDRs: []
+  ingressNamespace: ingress-nginx
+  monitoringNamespace: monitoring
+metrics:
+  serviceMonitor: false
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {cpu: "1", memory: 768Mi}

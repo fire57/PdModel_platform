@@ -1,0 +1,87 @@
+name: Build and test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          python -m pip install -r requirements.txt -r requirements/platform.txt
+          python -m pip install --no-deps .
+          python -m pip check
+      - run: |
+          python -m black --check src tests scripts orchestration/dags infrastructure/tests
+          python -m flake8 src tests scripts orchestration/dags infrastructure/tests
+          python -m pytest
+      - run: python scripts/bootstrap_dvc_remote.py --url https://github.com/fire57/PdModel/releases/download/1.0.0/dvc-remote.tar.gz
+      - run: python -m pd_model.data.validation --data data/raw/UCI_Credit_Card.csv --suite raw --report "$RUNNER_TEMP/gx.json"
+      - uses: azure/setup-helm@v4
+      - run: helm lint deploy/chart --set-string modelRelease=test --set releaseStore=/store --set dvcRemote=/dvc
+      - uses: hashicorp/setup-terraform@v3
+        with: {terraform_version: 1.11.4, terraform_wrapper: false}
+      - run: |
+          terraform fmt -recursive -check infrastructure
+          for env in bootstrap environments/staging environments/production; do
+            terraform -chdir="infrastructure/$env" init -backend=false
+            terraform -chdir="infrastructure/$env" validate
+          done
+      - run: python -m pytest infrastructure/tests
+  container:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {component: [api, web, loader, trainer]}
+    permissions: {contents: read, packages: write}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        env:
+          COMPONENT: ${{ matrix.component }}
+          DEVICE: ${{ vars.SCORING_DEVICE || 'cpu' }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pdmodel-platform-$COMPONENT"
+          if [[ "$COMPONENT" == web ]]; then
+            docker build -f deploy/frontend.Dockerfile -t "$image:$GITHUB_SHA" .
+          else
+            docker build -f deploy/backend.Dockerfile --build-arg "SCORING_DEVICE=$DEVICE" --target "$COMPONENT" -t "$image:$GITHUB_SHA" .
+          fi
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          scanners: vuln,secret
+          exit-code: "1"
+      - name: Publish verified image
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{index .RepoDigests 0}}' > "$RUNNER_TEMP/$COMPONENT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: digest-${{ matrix.component }}
+          path: ${{ runner.temp }}/${{ matrix.component }}
+          retention-days: 7
+  staging:
+    needs: container
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/deploy.yml
+    with: {target: staging, use_build: true}
+    secrets: inherit

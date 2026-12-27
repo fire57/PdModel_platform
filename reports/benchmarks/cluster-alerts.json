@@ -1,0 +1,30 @@
+{
+  "restored_release": "5733693c58baf16362e564ee38cb77e72f4fa009b1b1543c6de76ff5b1b12f65",
+  "alerts": [
+    {
+      "alert": "ScoringHttpErrors",
+      "status": "firing",
+      "fingerprint": "cb831881da9443e9"
+    },
+    {
+      "alert": "ScoringModelLoadFailed",
+      "status": "firing",
+      "fingerprint": "29b19a0f006eeb99"
+    },
+    {
+      "alert": "ScoringHttpErrors",
+      "status": "resolved",
+      "fingerprint": "cb831881da9443e9"
+    },
+    {
+      "alert": "ScoringModelLoadFailed",
+      "status": "resolved",
+      "fingerprint": "29b19a0f006eeb99"
+    },
+    {
+      "alert": "ScoringModelLoadFailed",
+      "status": "firing",
+      "fingerprint": "29b19a0f006eeb99"
+    }
+  ]
+}

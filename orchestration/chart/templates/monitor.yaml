@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: scoring-window}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  timeZone: Etc/UTC
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata: {labels: {app: scoring-window}}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: scoring-task
+          containers:
+            - name: monitor
+              image: {{ required "trainer image" .Values.image | quote }}
+              imagePullPolicy: IfNotPresent
+              command: ["python","-m","pd_model.monitoring.daily"]
+              envFrom: [{secretRef: {name: {{ .Values.secret }}}}]
+              env:
+                - {name: RELEASE_CHANNEL, value: {{ .Values.activeChannel | quote }}}
+                - {name: MODEL_RELEASE, value: {{ .Values.modelRelease | quote }}}
+              {{- if .Values.hostPath }}
+              volumeMounts: [{name: data, mountPath: /objects}]
+              {{- end }}
+          {{- if .Values.hostPath }}
+          volumes: [{name: data, hostPath: {path: {{ .Values.hostPath }}, type: Directory}}]
+          {{- end }}

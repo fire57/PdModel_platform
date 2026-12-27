@@ -1,0 +1,8 @@
+groups:
+  - name: scoring-loader
+    interval: 15s
+    rules:
+      - alert: ScoringModelLoadFailed
+        expr: sum by (namespace)(count_over_time({container="model-loader"} |= "model_load_failed" [1m])) > 0
+        labels: {team: scoring, severity: critical}
+        annotations: {summary: "Контейнер загрузки отклонил комплект модели"}

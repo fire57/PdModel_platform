@@ -1,0 +1,7 @@
+image,platform,size_bytes
+pdplatform-api:single,linux/arm64,203341290
+pdplatform-api:dev,linux/arm64,203347265
+pdplatform-web:single,linux/arm64,5105273
+pdplatform-web:dev,linux/arm64,5104593
+pdplatform-loader:dev,linux/arm64,108327883
+pdplatform-trainer:dev,linux/arm64,608256218

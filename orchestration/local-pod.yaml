@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: scoring-task}
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: base
+      image: pdplatform-trainer:dev
+      volumeMounts:
+        - {name: local-data, mountPath: /objects}
+  volumes:
+    - name: local-data
+      hostPath: {path: /var/local/scoring, type: Directory}
